@@ -2,7 +2,7 @@ from math import fsum
 from statistics import fmean
 
 from .clustering import group_members
-from .diagnostics import display_group_codes
+from .numbering import NumberingResult
 from .schema import CATEGORIES, DIMENSIONS, FIELDS
 
 
@@ -26,6 +26,11 @@ START_FIELDS = {
     'start': '起点序号', 'seed': '随机种子', 'iterations': '分配轮次', 'status': '收敛状态',
     'numeric_cost': '尺寸及根数成本', 'categorical_cost': '类别加权成本',
     'objective': '总目标值', 'selected': '采纳',
+}
+LINEAGE_FIELDS = {
+    'group': '本次组号', 'inherited_from': '继承的旧组号', 'source': '号码来源',
+    'shared_bundles': '共同刷束数', 'retained_bundles': '保留原号刷束数',
+    'count': '本组刷束数', 'representative_id': '首件试装编号',
 }
 
 
@@ -100,8 +105,31 @@ def group_export(rows, members, trial, codes, weight):
     return records
 
 
-def report_tables(rows, members, trial, trials, weight):
-    codes = display_group_codes(rows, trial)
+def lineage_export(rows, members, numbering: NumberingResult):
+    representatives = {}
+    for item in numbering.assignments:
+        member = min((candidate for candidate in members
+                      if numbering.bundle_codes[rows[candidate.index]['id']] == item.code),
+                     key=lambda candidate: (candidate.distance, rows[candidate.index]['id']))
+        representatives[item.code] = rows[member.index]['id']
+    return [{
+        'group': item.code,
+        'inherited_from': item.inherited_from or '无（新号）',
+        'source': '继承旧组号' if item.inherited_from else '新发组号',
+        'shared_bundles': item.shared_bundles,
+        'retained_bundles': item.retained_bundles,
+        'count': len(item.new_group),
+        'representative_id': representatives[item.code],
+    } for item in numbering.assignments]
+
+
+def report_tables(rows, members, trial, trials, weight, numbering: NumberingResult):
+    # 成员评估结果按内部整数组下标记录，这里把继承后的正式组号映射回内部下标。
+    internal_codes = {
+        internal: numbering.bundle_codes[rows[index]['id']]
+        for index, internal in enumerate(trial.labels)
+    }
+    codes = internal_codes
     review_order = sorted(members, key=lambda item: (not item.boundary, not item.needs_review,
                                                      item.margin, rows[item.index]['id']))
     review_rows = [member_export(rows[item.index], item, codes, weight)
@@ -116,6 +144,7 @@ def report_tables(rows, members, trial, trials, weight):
     } for item in trials]
     return [
         table('groups', '换模候选与首件试装', GROUP_FIELDS, group_export(rows, members, trial, codes, weight)),
+        table('numbering_lineage', '组号继承对照', LINEAGE_FIELDS, lineage_export(rows, members, numbering)),
         table('boundary_review', '边界与类别核对清单', MEMBER_FIELDS, review_rows),
         table('members', '全量刷束分组', MEMBER_FIELDS, all_rows),
         table('starts', '多起点目标值核对', START_FIELDS, trial_rows),

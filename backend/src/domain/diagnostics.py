@@ -40,12 +40,6 @@ def assess_members(data, trial, weight, margin_threshold):
     return members
 
 
-def display_group_codes(rows, trial):
-    groups = group_members(trial.labels, len(trial.centers))
-    ordered = sorted(range(len(groups)), key=lambda group: rows[groups[group][0]]['id'])
-    return {group: f'G{order:02d}' for order, group in enumerate(ordered, 1)}
-
-
 def warnings_for(data, trial, trials, members):
     warnings = []
     constants = [DIMENSIONS[key][0] for key, scale in zip(DIMENSIONS, data.scale) if not scale]

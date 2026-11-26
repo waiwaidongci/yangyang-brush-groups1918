@@ -16,3 +16,6 @@ class Run(Base):
     settings: Mapped[dict] = mapped_column(JSON)
     result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error: Mapped[str | None] = mapped_column(Text)
+    # 重算时继承组号所依据的正式交接单 ID；首份运行没有基线。
+    # 与 handoffs 表存在逻辑上的相互引用，故不建立数据库外键，由服务层保证有效。
+    baseline_handoff_id: Mapped[int | None] = mapped_column(nullable=True)

@@ -8,6 +8,8 @@ class RunCreate(BaseModel):
     label: str = Field(min_length=2, max_length=140)
     dataset_id: int = Field(gt=0)
     settings: dict[str, float] = Field(default_factory=dict, max_length=20)
+    # 显式指定继承组号所依据的正式交接单；不传则取该台账最新正式交接单。
+    baseline_handoff_id: int | None = Field(default=None, gt=0)
 
 
 class RunInfo(BaseModel):
@@ -18,3 +20,5 @@ class RunInfo(BaseModel):
     status: RunStatus
     settings: dict
     decision: str | None
+    baseline_handoff_id: int | None
+    handoff_id: int | None
